@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Keep public prices and coverage younger than their 24-hour expiry.
+  schedule:
+    - cron: '23 5,17 * * *'
 permissions:
   contents: read
 concurrency:
@@ -21,6 +24,12 @@ jobs:
       - run: unzip -q delivery.zip
       - run: node scripts/zones.mjs
       - run: node scripts/catalog.mjs
+      - name: Keep the last working snapshot if the public API is temporarily down
+        if: github.event_name == 'schedule'
+        run: |
+          for file in out/catalog-{en,sr,ru}.json out/delivery-zones.json; do
+            test -s "$file"
+          done
       - run: npm install --no-save --ignore-scripts playwright@1.63.0
       - run: npx playwright install --with-deps webkit
       - run: node tests/visual.mjs
