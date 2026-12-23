@@ -13,6 +13,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    outputs:
+      digest: ${{ steps.pages_digest.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -41,6 +43,10 @@ jobs:
           name: screens
           path: screenshots/
           retention-days: 3
+      - name: Record the tested pages
+        id: pages_digest
+        run: |
+          echo "digest=$(cat out/{,ru/,en/,ru/o-nama/,ru/pomoc/}index.html | sha256sum | cut -c1-64)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: out
@@ -57,3 +63,22 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+
+      - name: Check published pages against the tested export
+        if: github.event_name == 'push'
+        timeout-minutes: 4
+        env:
+          EXPECTED: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -eo pipefail
+          for attempt in {1..10}; do
+            if actual=$(for path in '' ru/ en/ ru/o-nama/ ru/pomoc/; do
+              curl --max-time 12 -fsS "https://trotty10.github.io/delivery-preview/${path}?release=${GITHUB_SHA}" || exit 1
+            done | sha256sum | cut -c1-64) && [[ "$actual" == "$EXPECTED" ]]; then
+              echo "All five published pages match the tested export."
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "Published content did not match the tested export in time."
+          exit 1
