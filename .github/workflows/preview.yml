@@ -20,6 +20,7 @@ jobs:
           node-version: 24
       - run: unzip -q delivery.zip
       - run: node scripts/zones.mjs
+      - run: node scripts/catalog.mjs
       - run: npm install --no-save --ignore-scripts playwright@1.63.0
       - run: npx playwright install --with-deps webkit
       - run: node tests/visual.mjs
